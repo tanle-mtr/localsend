@@ -2,7 +2,7 @@ package org.localsend.nativeapp
 
 import android.net.Uri
 import android.os.Bundle
-import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -273,11 +273,19 @@ fun NativeScreen(handle: Long, downloads: String) {
 }
 
 private fun cacheFromUri(activity: MainActivity, uri: Uri, dir: File): String? {
-    val name = try {
-        DocumentsContract.getDocumentName(uri)
+    var queriedName: String? = null
+    try {
+        activity.contentResolver.query(
+            uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) queriedName = cursor.getString(idx)
+            }
+        }
     } catch (_: Exception) {
-        "${UUID.randomUUID()}.bin"
     }
+    val name = queriedName ?: "${UUID.randomUUID()}.bin"
     val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
     val out = File(dir, "${UUID.randomUUID()}_$safe")
     val input = activity.contentResolver.openInputStream(uri) ?: return null
