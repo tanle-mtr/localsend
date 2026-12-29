@@ -42,7 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install GTK4 headers
-        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libjson-glib-1.0-dev
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libjson-glib-dev
       - uses: dtolnay/rust-toolchain@1.97.1
       - name: Build Rust FFI
         run: cargo build --release -p localsend-ffi
@@ -76,7 +76,7 @@ jobs:
           APP=out/macos/LocalSendNative.app/Contents
           mkdir -p "$APP/MacOS"
           cp clients/apple/Info-macos.plist "$APP/Info.plist"
-          swiftc -O clients/apple/Sources/LocalSendNative/LocalSendApp.swift \
+          swiftc -O -parse-as-library clients/apple/Sources/LocalSendNative/LocalSendApp.swift \
             target/aarch64-apple-darwin/release/liblocalsend_ffi.a \
             -o "$APP/MacOS/LocalSendNative" \
             -framework SwiftUI -framework AppKit -framework Security \
@@ -104,7 +104,7 @@ jobs:
           APP=out/ios/LocalSendNative.app
           mkdir -p "$APP"
           cp clients/apple/Info-ios.plist "$APP/Info.plist"
-          xcrun swiftc -O -target arm64-apple-ios16.0 -sdk "$SDK" \
+          xcrun swiftc -O -parse-as-library -target arm64-apple-ios16.0 -sdk "$SDK" \
             clients/apple/Sources/LocalSendNative/LocalSendApp.swift \
             target/aarch64-apple-ios/release/liblocalsend_ffi.a \
             -o "$APP/LocalSendNative" \

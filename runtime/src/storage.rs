@@ -91,10 +91,14 @@ impl Storage {
                 options.config_dir.display()
             )
         })?;
-        let alias = options
-            .alias
-            .clone()
-            .filter(|s| !s.trim().is_empty())
+        // A host-written `alias.txt` takes precedence so settings saved through
+        // a native client survive restarts.
+        let saved_alias = std::fs::read_to_string(options.config_dir.join("alias.txt"))
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        let alias = saved_alias
+            .or_else(|| options.alias.clone().filter(|s| !s.trim().is_empty()))
             .unwrap_or_else(Options::default_alias);
         let port = options.port.unwrap_or(53317);
         let destination = match &options.destination {

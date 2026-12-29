@@ -297,7 +297,12 @@ static void on_save_settings(GtkWidget *widget, gpointer data) {
 static void activate(GtkApplication *gtk_app, gpointer data) {
     (void)data;
     app.config_dir = g_build_filename(g_get_user_config_dir(), "localsend-native", NULL);
-    app.destination = g_build_filename(g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD), NULL);
+    const char *xdg_download = g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD);
+    if (xdg_download) {
+        app.destination = g_strdup(xdg_download);
+    } else {
+        app.destination = g_build_filename(g_get_home_dir(), "Downloads", NULL);
+    }
     g_mkdir_with_parents(app.config_dir, 0700);
     g_mkdir_with_parents(app.destination, 0755);
 

@@ -230,7 +230,9 @@ fun NativeScreen(handle: Long, downloads: String) {
                         onClick = { selectedFp = device.fingerprint },
                     ) {
                         Column(Modifier.padding(10.dp)) {
-                            Text("${device.alias}${if (device.paired) " ★" : ""}" + if (selected) "  [已选中]" else "")
+                            val suffix = (if (device.paired) " ★" else "") +
+                                (if (selected) "  [已选中]" else "")
+                            Text(device.alias + suffix)
                             Text("${device.host}:${device.port}", style = MaterialTheme.typography.bodySmall)
                         }
                     }

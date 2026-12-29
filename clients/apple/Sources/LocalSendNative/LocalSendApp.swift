@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 #if canImport(AppKit)
 import AppKit
@@ -145,7 +146,7 @@ final class RuntimeStore: ObservableObject {
         defer { free(cfg); free(dst); free(aliasCopy) }
 
         handle = c_ls_start(cfg, aliasCopy, 53317, dst, 0)
-        if let handle {
+        if handle != nil {
             destination = downloads?.path ?? ""
             appendLog("Rust 核心已启动", "info")
             timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
