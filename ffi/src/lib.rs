@@ -8,6 +8,9 @@
 //!   `-3` = runtime error, `-4` = invalid JSON.
 //! - `ls_poll_events` returns a JSON array; hosts poll it on a timer (~100-250 ms).
 
+#[cfg(target_os = "android")]
+mod android;
+
 use localsend_runtime::{DeviceKind, Options, ReceiveDecision, Runtime};
 use std::cell::RefCell;
 use std::ffi::{CStr, CString, c_char};
