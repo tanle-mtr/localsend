@@ -1,0 +1,9 @@
+<Application x:Class="LocalSend.Native.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <SolidColorBrush x:Key="Accent" Color="#2E7D32" />
+        <SolidColorBrush x:Key="Surface" Color="#F6F8F7" />
+    </Application.Resources>
+</Application>

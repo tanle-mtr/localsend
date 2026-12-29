@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>LocalSend.Native</AssemblyName>
+    <RootNamespace>LocalSend.Native</RootNamespace>
+    <ApplicationIcon />
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\..\target\release\localsend_ffi.dll"
+          Link="localsend_ffi.dll"
+          CopyToOutputDirectory="PreserveNewest"
+          Condition="Exists('..\..\..\target\release\localsend_ffi.dll')" />
+  </ItemGroup>
+
+</Project>

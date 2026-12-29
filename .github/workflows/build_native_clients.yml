@@ -7,39 +7,166 @@ on:
     paths:
       - "runtime/**"
       - "ffi/**"
+      - "clients/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - ".github/workflows/build_native_clients.yml"
 
 jobs:
-  rust-desktop:
-    name: Rust FFI (${{ matrix.artifact }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            artifact: windows
-            lib: localsend_ffi.dll
-          - os: macos-26
-            artifact: macos
-            lib: liblocalsend_ffi.dylib
-          - os: ubuntu-latest
-            artifact: linux
-            lib: liblocalsend_ffi.so
+  windows-app:
+    name: Windows (WPF + Rust FFI)
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@1.97.1
-
-      - name: Build shared FFI library
+      - uses: dtolnay/rust-toolchain@1.97.1
+      - name: Build Rust FFI
         run: cargo build --release -p localsend-ffi
-
-      - name: Upload library
-        uses: actions/upload-artifact@v4
+      - uses: actions/setup-dotnet@v4
         with:
-          name: ffi-${{ matrix.artifact }}
-          path: target/release/${{ matrix.lib }}
+          dotnet-version: '8.0.x'
+      - name: Publish WPF app (self-contained)
+        shell: pwsh
+        run: |
+          dotnet publish clients/windows/LocalSend.Native/LocalSend.Native.csproj `
+            -c Release -r win-x64 --self-contained true -o out/windows
+          Compress-Archive -Path out/windows/* -DestinationPath LocalSend-native-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-windows-x64
+          path: LocalSend-native-windows-x64.zip
+          if-no-files-found: error
+
+  linux-app:
+    name: Linux (GTK4 + Rust FFI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GTK4 headers
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libjson-glib-1.0-dev
+      - uses: dtolnay/rust-toolchain@1.97.1
+      - name: Build Rust FFI
+        run: cargo build --release -p localsend-ffi
+      - name: Build GTK4 app
+        run: |
+          mkdir -p out/linux
+          gcc clients/linux/main.c -o out/linux/localsend-native \
+            -Iffi/include \
+            $(pkg-config --cflags --libs gtk4 json-glib-1.0) \
+            -Ltarget/release -llocalsend_ffi -Wl,-rpath,'$ORIGIN'
+          cp target/release/liblocalsend_ffi.so out/linux/
+          tar czf LocalSend-native-linux-x64.tar.gz -C out/linux .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-linux-x64
+          path: LocalSend-native-linux-x64.tar.gz
+          if-no-files-found: error
+
+  macos-app:
+    name: macOS (SwiftUI + Rust FFI)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          targets: aarch64-apple-darwin
+      - name: Build Rust FFI
+        run: cargo build --release -p localsend-ffi --target aarch64-apple-darwin
+      - name: Build SwiftUI app
+        run: |
+          APP=out/macos/LocalSendNative.app/Contents
+          mkdir -p "$APP/MacOS"
+          cp clients/apple/Info-macos.plist "$APP/Info.plist"
+          swiftc -O clients/apple/Sources/LocalSendNative/LocalSendApp.swift \
+            target/aarch64-apple-darwin/release/liblocalsend_ffi.a \
+            -o "$APP/MacOS/LocalSendNative" \
+            -framework SwiftUI -framework AppKit -framework Security \
+            -framework CoreFoundation -framework SystemConfiguration
+          tar czf LocalSend-native-macos-arm64.tar.gz -C out/macos LocalSendNative.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-macos-arm64
+          path: LocalSend-native-macos-arm64.tar.gz
+          if-no-files-found: error
+
+  ios-app:
+    name: iOS (SwiftUI + Rust FFI, unsigned)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          targets: aarch64-apple-ios
+      - name: Build Rust FFI
+        run: cargo build --release -p localsend-ffi --target aarch64-apple-ios
+      - name: Build SwiftUI iOS app (unsigned)
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          APP=out/ios/LocalSendNative.app
+          mkdir -p "$APP"
+          cp clients/apple/Info-ios.plist "$APP/Info.plist"
+          xcrun swiftc -O -target arm64-apple-ios16.0 -sdk "$SDK" \
+            clients/apple/Sources/LocalSendNative/LocalSendApp.swift \
+            target/aarch64-apple-ios/release/liblocalsend_ffi.a \
+            -o "$APP/LocalSendNative" \
+            -framework SwiftUI -framework UIKit -framework Security \
+            -framework Foundation -framework CoreFoundation -framework SystemConfiguration
+          tar czf LocalSend-native-ios-unsigned.tar.gz -C out/ios LocalSendNative.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-ios-unsigned
+          path: LocalSend-native-ios-unsigned.tar.gz
+          if-no-files-found: error
+
+  android-app:
+    name: Android (Compose + Rust JNI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - name: Build Rust JNI libraries for Android ABIs
+        run: |
+          NDK="$ANDROID_NDK_LATEST_HOME"
+          echo "NDK=$NDK"
+          PREBUILT="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p clients/android/app/src/main/jniLibs/{arm64-v8a,armeabi-v7a,x86_64}
+
+          CC_aarch64_linux_android="$PREBUILT/aarch64-linux-android24-clang" \
+          AR_aarch64_linux_android="$PREBUILT/llvm-ar" \
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$PREBUILT/aarch64-linux-android24-clang" \
+            cargo build --release -p localsend-ffi --target aarch64-linux-android
+          cp target/aarch64-linux-android/release/liblocalsend_ffi.so \
+            clients/android/app/src/main/jniLibs/arm64-v8a/
+
+          CC_armv7_linux_androideabi="$PREBUILT/armv7a-linux-androideabi24-clang" \
+          AR_armv7_linux_androideabi="$PREBUILT/llvm-ar" \
+          CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$PREBUILT/armv7a-linux-androideabi24-clang" \
+            cargo build --release -p localsend-ffi --target armv7-linux-androideabi
+          cp target/armv7-linux-androideabi/release/liblocalsend_ffi.so \
+            clients/android/app/src/main/jniLibs/armeabi-v7a/
+
+          CC_x86_64_linux_android="$PREBUILT/x86_64-linux-android24-clang" \
+          AR_x86_64_linux_android="$PREBUILT/llvm-ar" \
+          CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$PREBUILT/x86_64-linux-android24-clang" \
+            cargo build --release -p localsend-ffi --target x86_64-linux-android
+          cp target/x86_64-linux-android/release/liblocalsend_ffi.so \
+            clients/android/app/src/main/jniLibs/x86_64/
+      - name: Build Compose APK
+        run: |
+          cd clients/android
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk \
+            ../../../LocalSend-native-android-universal.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-android-universal
+          path: LocalSend-native-android-universal.apk
           if-no-files-found: error
