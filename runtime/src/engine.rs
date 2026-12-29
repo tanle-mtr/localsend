@@ -562,9 +562,10 @@ impl State {
                             .unwrap_or(0);
                     }
                     Err(err) => {
+                        let alias = session.alias.clone();
                         self.log(
                             "error",
-                            format!("{}: Failed to receive {}: {err}", session.alias, file_id),
+                            format!("{alias}: Failed to receive {file_id}: {err}"),
                         );
                     }
                 }

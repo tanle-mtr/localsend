@@ -98,6 +98,7 @@ impl Runtime {
 
         let engine_storage = storage.clone();
         let engine_events = events.clone();
+        let error_events = events.clone();
         let engine_status = status.clone();
         tokio_rt.spawn(async move {
             // Bridge the blocking command channel into Tokio's async world.
@@ -112,7 +113,7 @@ impl Runtime {
             if let Err(err) = engine::run(engine_storage, async_rx, engine_events, engine_status).await
             {
                 push_event(
-                    &events,
+                    &error_events,
                     serde_json::json!({"type": "error", "message": format!("{err:#}")}),
                 );
             }

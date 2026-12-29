@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// Device category reported to peers during discovery.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -109,6 +109,7 @@ impl Storage {
             alias,
             port,
             options.device_kind.as_model().to_string(),
+            options.device_kind,
         )?);
         let paired = Paired::load(&options.config_dir)?;
         Ok(Self {
@@ -283,10 +284,10 @@ struct PairedFile {
     fingerprints: Vec<String>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Paired {
-    fingerprints: HashSet<String>,
-    path: PathBuf,
+    fingerprints: Arc<Mutex<HashSet<String>>>,
+    path: Arc<PathBuf>,
 }
 
 impl Paired {
@@ -300,22 +301,31 @@ impl Paired {
             Err(err) => return Err(err).context(format!("Could not read {}", path.display())),
         };
         Ok(Self {
-            fingerprints: fingerprints.into_iter().collect(),
-            path,
+            fingerprints: Arc::new(Mutex::new(fingerprints.into_iter().collect())),
+            path: Arc::new(path),
         })
     }
 
     pub fn contains(&self, fingerprint: &str) -> bool {
-        self.fingerprints.contains(fingerprint)
+        self.fingerprints
+            .lock()
+            .map(|set| set.contains(fingerprint))
+            .unwrap_or(false)
     }
 
-    pub fn insert(&mut self, fingerprint: String) {
-        self.fingerprints.insert(fingerprint);
+    pub fn insert(&self, fingerprint: String) {
+        let snapshot = match self.fingerprints.lock() {
+            Ok(mut set) => {
+                set.insert(fingerprint);
+                set.iter().cloned().collect()
+            }
+            Err(_) => return,
+        };
         let data = PairedFile {
-            fingerprints: self.fingerprints.iter().cloned().collect(),
+            fingerprints: snapshot,
         };
         if let Ok(text) = serde_json::to_string_pretty(&data) {
-            let _ = std::fs::write(&self.path, text);
+            let _ = std::fs::write(&*self.path, text);
         }
     }
 }
