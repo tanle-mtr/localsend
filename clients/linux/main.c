@@ -209,6 +209,38 @@ static void ensure_selected(void) {
     append_log("请先在左侧选择一台设备", "warn");
 }
 
+static void on_file_dialog_response(GtkNativeDialog *dialog, int response, gpointer data) {
+    (void)data;
+    if (response == GTK_RESPONSE_ACCEPT && app.rt && app.selected_fp) {
+        gchar *fp = g_strdup(app.selected_fp);
+        GListModel *files = gtk_file_chooser_get_files(GTK_FILE_CHOOSER(dialog));
+        JsonBuilder *builder = json_builder_new();
+        json_builder_begin_array(builder);
+        for (guint i = 0; i < g_list_model_get_n_items(files); i++) {
+            GFile *f = G_FILE(g_list_model_get_item(files, i));
+            gchar *path = g_file_get_path(f);
+            if (path) {
+                json_builder_add_string_value(builder, path);
+                g_free(path);
+            }
+            g_object_unref(f);
+        }
+        json_builder_end_array(builder);
+        JsonGenerator *gen = json_generator_new();
+        json_generator_set_root(gen, json_builder_get_root(builder));
+        gchar *json = json_generator_to_data(gen, NULL);
+        int rc = ls_send_files(app.rt, fp, json);
+        if (rc != 0) append_log(ls_last_error(), "error");
+        else append_log("开始发送所选文件", "info");
+        g_free(json);
+        g_free(fp);
+        g_object_unref(gen);
+        g_object_unref(builder);
+        g_object_unref(files);
+    }
+    g_object_unref(dialog);
+}
+
 static void on_send_files(GtkWidget *widget, gpointer data) {
     (void)widget; (void)data;
     ensure_selected();
@@ -217,34 +249,8 @@ static void on_send_files(GtkWidget *widget, gpointer data) {
     GtkFileChooserNative *dialog = gtk_file_chooser_native_new(
         "选择要发送的文件", GTK_WINDOW(app.window), GTK_FILE_CHOOSER_ACTION_OPEN, "发送", "取消");
     gtk_file_chooser_set_select_multiple(GTK_FILE_CHOOSER(dialog), TRUE);
-    if (gtk_native_dialog_run(GTK_NATIVE_DIALOG(dialog)) != GTK_RESPONSE_ACCEPT) {
-        g_object_unref(dialog);
-        return;
-    }
-    GListModel *files = gtk_file_chooser_get_files(GTK_FILE_CHOOSER(dialog));
-    JsonBuilder *builder = json_builder_new();
-    json_builder_begin_array(builder);
-    for (guint i = 0; i < g_list_model_get_n_items(files); i++) {
-        GFile *f = G_FILE(g_list_model_get_item(files, i));
-        gchar *path = g_file_get_path(f);
-        if (path) {
-            json_builder_add_string_value(builder, path);
-            g_free(path);
-        }
-        g_object_unref(f);
-    }
-    json_builder_end_array(builder);
-    JsonGenerator *gen = json_generator_new();
-    json_generator_set_root(gen, json_builder_get_root(builder));
-    gchar *json = json_generator_to_data(gen, NULL);
-    int rc = ls_send_files(app.rt, app.selected_fp, json);
-    if (rc != 0) append_log(ls_last_error(), "error");
-    else append_log("开始发送所选文件", "info");
-    g_free(json);
-    g_object_unref(gen);
-    g_object_unref(builder);
-    g_object_unref(files);
-    g_object_unref(dialog);
+    g_signal_connect(dialog, "response", G_CALLBACK(on_file_dialog_response), NULL);
+    gtk_native_dialog_show(GTK_NATIVE_DIALOG(dialog));
 }
 
 static void on_send_text(GtkWidget *widget, gpointer data) {
@@ -284,8 +290,8 @@ static void on_pair(GtkWidget *widget, gpointer data) {
 static void on_save_settings(GtkWidget *widget, gpointer data) {
     (void)widget; (void)data;
     g_free(app.destination);
-    app.destination = g_strdup(gtk_entry_get_text(GTK_ENTRY(app.dest_entry)));
-    const char *alias = gtk_entry_get_text(GTK_ENTRY(app.alias_entry));
+    app.destination = g_strdup(gtk_editable_get_text(GTK_EDITABLE(app.dest_entry)));
+    const char *alias = gtk_editable_get_text(GTK_EDITABLE(app.alias_entry));
     if (alias && *alias) {
         gchar *path = g_build_filename(app.config_dir, "alias.txt", NULL);
         g_file_set_contents(path, alias, -1, NULL);
@@ -367,11 +373,11 @@ static void activate(GtkApplication *gtk_app, gpointer data) {
     gtk_box_append(GTK_BOX(right), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
     gtk_box_append(GTK_BOX(right), gtk_label_new("设备名称（重启生效）"));
     app.alias_entry = gtk_entry_new();
-    gtk_entry_set_text(GTK_ENTRY(app.alias_entry), g_get_host_name());
+    gtk_editable_set_text(GTK_EDITABLE(app.alias_entry), g_get_host_name());
     gtk_box_append(GTK_BOX(right), app.alias_entry);
     gtk_box_append(GTK_BOX(right), gtk_label_new("接收目录（重启生效）"));
     app.dest_entry = gtk_entry_new();
-    gtk_entry_set_text(GTK_ENTRY(app.dest_entry), app.destination);
+    gtk_editable_set_text(GTK_EDITABLE(app.dest_entry), app.destination);
     gtk_box_append(GTK_BOX(right), app.dest_entry);
     GtkWidget *save = gtk_button_new_with_label("保存设置");
     g_signal_connect(save, "clicked", G_CALLBACK(on_save_settings), NULL);

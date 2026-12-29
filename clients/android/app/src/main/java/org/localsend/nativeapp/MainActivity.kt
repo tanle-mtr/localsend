@@ -4,7 +4,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.LocalActivity
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -92,9 +93,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NativeScreen(handle: Long, downloads: String) {
-    val activity = LocalActivity.current as? MainActivity
+    val activity = LocalContext.current as? MainActivity
     var status by remember { mutableStateOf(if (handle != 0L) "运行中 · 正在发现设备…" else "启动失败") }
     var devices by remember { mutableStateOf(listOf<DeviceItem>()) }
     var selectedFp by remember { mutableStateOf<String?>(null) }
@@ -270,13 +272,17 @@ fun NativeScreen(handle: Long, downloads: String) {
     }
 }
 
-private fun cacheFromUri(activity: MainActivity, uri: Uri, dir: File): String? = runCatching {
-    val name = runCatching { DocumentsContract.getDocumentName(uri) }.getOrNull()
-        ?: "${UUID.randomUUID()}.bin"
+private fun cacheFromUri(activity: MainActivity, uri: Uri, dir: File): String? {
+    val name = try {
+        DocumentsContract.getDocumentName(uri)
+    } catch (_: Exception) {
+        "${UUID.randomUUID()}.bin"
+    }
     val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
     val out = File(dir, "${UUID.randomUUID()}_$safe")
-    activity.contentResolver.openInputStream(uri)?.use { input ->
-        out.outputStream().use { input.copyTo(it) }
-    } ?: return null
-    out.absolutePath
-}.getOrNull()
+    val input = activity.contentResolver.openInputStream(uri) ?: return null
+    input.use { src ->
+        out.outputStream().use { dst -> src.copyTo(dst) }
+    }
+    return out.absolutePath
+}

@@ -228,9 +228,13 @@ public partial class MainWindow : Window
 
     private void BrowseDestination_Click(object sender, RoutedEventArgs e)
     {
-        using var dialog = new System.Windows.Forms.FolderBrowserDialog();
-        if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-            DestinationText.Text = dialog.SelectedPath;
+        var dialog = new OpenFileDialog
+        {
+            Title = "在目标目录中选择任意文件以确定保存位置",
+            CheckFileExists = true,
+        };
+        if (dialog.ShowDialog() == true && !string.IsNullOrEmpty(dialog.FileName))
+            DestinationText.Text = Path.GetDirectoryName(dialog.FileName) ?? DestinationText.Text;
     }
 
     private void SaveSettings_Click(object sender, RoutedEventArgs e)
