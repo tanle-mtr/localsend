@@ -2,7 +2,7 @@
 //! all strings are UTF-8 JSON, events are polled, return codes match `LS_*`.
 
 use crate::LsRuntime;
-use jni::objects::JString;
+use jni::objects::{JClass, JString};
 use jni::sys::{jint, jlong, jstring};
 use jni::JNIEnv;
 use localsend_runtime::{ReceiveDecision, Runtime};
@@ -34,7 +34,7 @@ unsafe fn runtime_from_jlong(handle: jlong) -> Option<&'static LsRuntime> {
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_localsend_nativeapp_Ffi_nativeStart(
     mut env: JNIEnv,
-    _class: jni::JClass,
+    _class: JClass,
     config_dir: JString,
     alias: JString,
     port: jint,
@@ -69,7 +69,7 @@ pub extern "system" fn Java_org_localsend_nativeapp_Ffi_nativeStart(
 #[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_org_localsend_nativeapp_Ffi_nativeStop(
     _env: JNIEnv,
-    _class: jni::JClass,
+    _class: JClass,
     handle: jlong,
 ) {
     if handle != 0 {
@@ -80,7 +80,7 @@ pub unsafe extern "system" fn Java_org_localsend_nativeapp_Ffi_nativeStop(
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_localsend_nativeapp_Ffi_nativePollEvents(
     mut env: JNIEnv,
-    _class: jni::JClass,
+    _class: JClass,
     handle: jlong,
     max: jint,
 ) -> jstring {
@@ -95,7 +95,7 @@ pub extern "system" fn Java_org_localsend_nativeapp_Ffi_nativePollEvents(
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_localsend_nativeapp_Ffi_nativeStatus(
     mut env: JNIEnv,
-    _class: jni::JClass,
+    _class: JClass,
     handle: jlong,
 ) -> jstring {
     let Some(rt) = (unsafe { runtime_from_jlong(handle) }) else {
@@ -107,7 +107,7 @@ pub extern "system" fn Java_org_localsend_nativeapp_Ffi_nativeStatus(
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_localsend_nativeapp_Ffi_nativeSendFiles(
     mut env: JNIEnv,
-    _class: jni::JClass,
+    _class: JClass,
     handle: jlong,
     fingerprint: JString,
     paths_json: JString,
@@ -137,7 +137,7 @@ pub extern "system" fn Java_org_localsend_nativeapp_Ffi_nativeSendFiles(
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_localsend_nativeapp_Ffi_nativeSendText(
     mut env: JNIEnv,
-    _class: jni::JClass,
+    _class: JClass,
     handle: jlong,
     fingerprint: JString,
     text: JString,
@@ -163,7 +163,7 @@ pub extern "system" fn Java_org_localsend_nativeapp_Ffi_nativeSendText(
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_localsend_nativeapp_Ffi_nativeDecideReceive(
     mut env: JNIEnv,
-    _class: jni::JClass,
+    _class: JClass,
     handle: jlong,
     session_id: JString,
     decision: jint,
@@ -189,7 +189,7 @@ pub extern "system" fn Java_org_localsend_nativeapp_Ffi_nativeDecideReceive(
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_localsend_nativeapp_Ffi_nativePairDevice(
     mut env: JNIEnv,
-    _class: jni::JClass,
+    _class: JClass,
     handle: jlong,
     fingerprint: JString,
 ) -> jint {
@@ -211,7 +211,7 @@ pub extern "system" fn Java_org_localsend_nativeapp_Ffi_nativePairDevice(
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_localsend_nativeapp_Ffi_nativeLastError(
     mut env: JNIEnv,
-    _class: jni::JClass,
+    _class: JClass,
 ) -> jstring {
     let text = crate::LAST_ERROR.with(|slot| slot.borrow().clone());
     if text.is_empty() {
