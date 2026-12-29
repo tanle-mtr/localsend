@@ -1,0 +1,45 @@
+name: Build native clients (pure Rust core)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "runtime/**"
+      - "ffi/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/build_native_clients.yml"
+
+jobs:
+  rust-desktop:
+    name: Rust FFI (${{ matrix.artifact }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: windows
+            lib: localsend_ffi.dll
+          - os: macos-26
+            artifact: macos
+            lib: liblocalsend_ffi.dylib
+          - os: ubuntu-latest
+            artifact: linux
+            lib: liblocalsend_ffi.so
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@1.97.1
+
+      - name: Build shared FFI library
+        run: cargo build --release -p localsend-ffi
+
+      - name: Upload library
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffi-${{ matrix.artifact }}
+          path: target/release/${{ matrix.lib }}
+          if-no-files-found: error

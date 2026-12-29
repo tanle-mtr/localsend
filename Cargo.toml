@@ -2,8 +2,10 @@
 resolver = "3"
 members = [
     "cli",
+    "ffi",
     "packages/core",
     "packages/localsend_isolates/rust",
+    "runtime",
     "server",
 ]
 
